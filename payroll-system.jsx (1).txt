@@ -1,0 +1,394 @@
+import { useState, useRef } from "react";
+
+const DEPARTMENTS = ["Engineering", "Marketing", "Finance", "HR", "Operations", "Sales"];
+
+const initialEmployees = [
+  { id: "EMP001", name: "Aanya Sharma", dept: "Engineering", designation: "Senior Developer", basic: 85000, doj: "2021-03-15", status: "Active" },
+  { id: "EMP002", name: "Rohan Mehta", dept: "Marketing", designation: "Marketing Manager", basic: 72000, doj: "2020-07-01", status: "Active" },
+  { id: "EMP003", name: "Priya Nair", dept: "Finance", designation: "Financial Analyst", basic: 65000, doj: "2022-01-10", status: "Active" },
+];
+
+const calcSalary = (basic) => {
+  const hra = basic * 0.4;
+  const da = basic * 0.15;
+  const ta = 3000;
+  const medical = 1250;
+  const gross = basic + hra + da + ta + medical;
+  const pf = basic * 0.12;
+  const esic = gross * 0.0075;
+  const tax = gross > 50000 ? (gross - 50000) * 0.1 : 0;
+  const totalDeductions = pf + esic + tax;
+  const net = gross - totalDeductions;
+  return { basic, hra, da, ta, medical, gross, pf, esic, tax, totalDeductions, net };
+};
+
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+
+export default function PayrollSystem() {
+  const [tab, setTab] = useState("dashboard");
+  const [employees, setEmployees] = useState(initialEmployees);
+  const [selectedEmp, setSelectedEmp] = useState(null);
+  const [payslipMonth, setPayslipMonth] = useState(new Date().getMonth());
+  const [payslipYear, setPayslipYear] = useState(new Date().getFullYear());
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [searchQ, setSearchQ] = useState("");
+  const [calcBasic, setCalcBasic] = useState(50000);
+  const [newEmp, setNewEmp] = useState({ name:"", dept:"Engineering", designation:"", basic:"", doj:"", status:"Active" });
+  const printRef = useRef();
+
+  const filteredEmps = employees.filter(e =>
+    e.name.toLowerCase().includes(searchQ.toLowerCase()) ||
+    e.dept.toLowerCase().includes(searchQ.toLowerCase()) ||
+    e.id.toLowerCase().includes(searchQ.toLowerCase())
+  );
+
+  const totalPayroll = employees.reduce((s, e) => s + calcSalary(e.basic).net, 0);
+  const activeCount = employees.filter(e => e.status === "Active").length;
+
+  const addEmployee = () => {
+    if (!newEmp.name || !newEmp.designation || !newEmp.basic || !newEmp.doj) return;
+    const id = `EMP${String(employees.length + 1).padStart(3, "0")}`;
+    setEmployees([...employees, { ...newEmp, id, basic: Number(newEmp.basic) }]);
+    setNewEmp({ name:"", dept:"Engineering", designation:"", basic:"", doj:"", status:"Active" });
+    setShowAddModal(false);
+  };
+
+  const fmt = (n) => `₹${Number(n).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
+
+  const PayslipView = ({ emp }) => {
+    const s = calcSalary(emp.basic);
+    return (
+      <div ref={printRef} style={{ background:"#fff", color:"#111", fontFamily:"'Georgia', serif", maxWidth:700, margin:"0 auto", border:"2px solid #1a1a2e", borderRadius:8, overflow:"hidden" }}>
+        {/* Header */}
+        <div style={{ background:"linear-gradient(135deg,#1a1a2e,#16213e)", color:"#fff", padding:"24px 32px", display:"flex", justifyContent:"space-between", alignItems:"center" }}>
+          <div>
+            <div style={{ fontSize:22, fontWeight:700, letterSpacing:2, color:"#e2b96e" }}>PAYSLIP</div>
+            <div style={{ fontSize:13, opacity:.8, marginTop:4 }}>{MONTHS[payslipMonth]} {payslipYear}</div>
+          </div>
+          <div style={{ textAlign:"right" }}>
+            <div style={{ fontSize:18, fontWeight:700, color:"#e2b96e" }}>💼 PayrollPro</div>
+            <div style={{ fontSize:11, opacity:.7, marginTop:2 }}>Confidential Document</div>
+          </div>
+        </div>
+
+        {/* Employee Info */}
+        <div style={{ background:"#f8f6f0", padding:"20px 32px", display:"grid", gridTemplateColumns:"1fr 1fr", gap:12, borderBottom:"1px solid #ddd" }}>
+          {[["Employee ID", emp.id], ["Name", emp.name], ["Department", emp.dept], ["Designation", emp.designation], ["Date of Joining", emp.doj], ["Pay Period", `${MONTHS[payslipMonth]} ${payslipYear}`]].map(([k, v]) => (
+            <div key={k}><div style={{ fontSize:10, color:"#888", textTransform:"uppercase", letterSpacing:1 }}>{k}</div><div style={{ fontWeight:600, marginTop:2 }}>{v}</div></div>
+          ))}
+        </div>
+
+        {/* Earnings & Deductions */}
+        <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:0 }}>
+          <div style={{ padding:"20px 32px", borderRight:"1px solid #eee" }}>
+            <div style={{ fontWeight:700, fontSize:13, color:"#1a1a2e", textTransform:"uppercase", letterSpacing:1, marginBottom:12, paddingBottom:6, borderBottom:"2px solid #e2b96e" }}>Earnings</div>
+            {[["Basic Salary", s.basic],["HRA (40%)", s.hra],["DA (15%)", s.da],["Transport", s.ta],["Medical", s.medical]].map(([k,v])=>(
+              <div key={k} style={{ display:"flex", justifyContent:"space-between", marginBottom:8, fontSize:14 }}>
+                <span style={{ color:"#555" }}>{k}</span><span style={{ fontWeight:600 }}>{fmt(v)}</span>
+              </div>
+            ))}
+            <div style={{ display:"flex", justifyContent:"space-between", marginTop:12, paddingTop:8, borderTop:"1px solid #ddd", fontWeight:700, fontSize:15 }}>
+              <span>Gross</span><span style={{ color:"#1a7a4a" }}>{fmt(s.gross)}</span>
+            </div>
+          </div>
+          <div style={{ padding:"20px 32px" }}>
+            <div style={{ fontWeight:700, fontSize:13, color:"#1a1a2e", textTransform:"uppercase", letterSpacing:1, marginBottom:12, paddingBottom:6, borderBottom:"2px solid #e05050" }}>Deductions</div>
+            {[["PF (12%)", s.pf],["ESIC (0.75%)", s.esic],["Income Tax", s.tax]].map(([k,v])=>(
+              <div key={k} style={{ display:"flex", justifyContent:"space-between", marginBottom:8, fontSize:14 }}>
+                <span style={{ color:"#555" }}>{k}</span><span style={{ fontWeight:600, color:"#c0392b" }}>{fmt(v)}</span>
+              </div>
+            ))}
+            <div style={{ display:"flex", justifyContent:"space-between", marginTop:12, paddingTop:8, borderTop:"1px solid #ddd", fontWeight:700, fontSize:15 }}>
+              <span>Total Deductions</span><span style={{ color:"#c0392b" }}>{fmt(s.totalDeductions)}</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Net Pay */}
+        <div style={{ background:"#1a1a2e", color:"#fff", padding:"18px 32px", display:"flex", justifyContent:"space-between", alignItems:"center" }}>
+          <div style={{ fontSize:16, fontWeight:700, letterSpacing:1 }}>NET PAY</div>
+          <div style={{ fontSize:28, fontWeight:800, color:"#e2b96e" }}>{fmt(s.net)}</div>
+        </div>
+        <div style={{ padding:"12px 32px", fontSize:11, color:"#aaa", textAlign:"center", background:"#f8f6f0", borderTop:"1px solid #eee" }}>
+          This is a computer-generated payslip and does not require a signature. | Generated by PayrollPro System
+        </div>
+      </div>
+    );
+  };
+
+  const styles = {
+    app: { minHeight:"100vh", background:"#0f0f1a", color:"#e8e6f0", fontFamily:"'Segoe UI', sans-serif" },
+    sidebar: { width:220, background:"#16213e", minHeight:"100vh", position:"fixed", top:0, left:0, display:"flex", flexDirection:"column", zIndex:10 },
+    main: { marginLeft:220, padding:"32px", minHeight:"100vh" },
+    navItem: (active) => ({ padding:"14px 24px", cursor:"pointer", fontSize:14, fontWeight:500, display:"flex", alignItems:"center", gap:12, color: active ? "#e2b96e" : "#a0a8c0", background: active ? "rgba(226,185,110,.1)" : "transparent", borderLeft: active ? "3px solid #e2b96e" : "3px solid transparent", transition:"all .2s" }),
+    card: { background:"#1e2a45", borderRadius:12, padding:24, border:"1px solid rgba(255,255,255,.06)" },
+    btn: { background:"#e2b96e", color:"#111", border:"none", borderRadius:8, padding:"10px 20px", cursor:"pointer", fontWeight:700, fontSize:14 },
+    btnOutline: { background:"transparent", color:"#e2b96e", border:"1px solid #e2b96e", borderRadius:8, padding:"9px 18px", cursor:"pointer", fontWeight:600, fontSize:13 },
+    input: { background:"#0f0f1a", border:"1px solid rgba(255,255,255,.15)", color:"#e8e6f0", borderRadius:8, padding:"10px 14px", fontSize:14, width:"100%", boxSizing:"border-box" },
+    label: { fontSize:12, color:"#8890a8", marginBottom:6, display:"block", textTransform:"uppercase", letterSpacing:.5 },
+    badge: (active) => ({ display:"inline-block", padding:"3px 10px", borderRadius:20, fontSize:11, fontWeight:700, background: active ? "rgba(46,196,134,.15)" : "rgba(200,100,100,.15)", color: active ? "#2ec482" : "#e07070" }),
+  };
+
+  return (
+    <div style={styles.app}>
+      {/* Sidebar */}
+      <div style={styles.sidebar}>
+        <div style={{ padding:"28px 24px 20px", borderBottom:"1px solid rgba(255,255,255,.06)" }}>
+          <div style={{ fontSize:20, fontWeight:800, color:"#e2b96e", letterSpacing:1 }}>💼 PayrollPro</div>
+          <div style={{ fontSize:11, color:"#6670a0", marginTop:4 }}>Management System</div>
+        </div>
+        {[
+          ["dashboard","📊","Dashboard"],
+          ["employees","👥","Employees"],
+          ["calculator","🧮","Salary Calc"],
+          ["payslip","🧾","Payslip"],
+        ].map(([id, icon, label]) => (
+          <div key={id} style={styles.navItem(tab===id)} onClick={()=>setTab(id)}>
+            <span>{icon}</span><span>{label}</span>
+          </div>
+        ))}
+        <div style={{ marginTop:"auto", padding:20, fontSize:11, color:"#4a5070" }}>
+          v1.0 · {employees.length} employees
+        </div>
+      </div>
+
+      {/* Main */}
+      <div style={styles.main}>
+
+        {/* DASHBOARD */}
+        {tab === "dashboard" && (
+          <div>
+            <h1 style={{ fontSize:28, fontWeight:800, marginBottom:8, color:"#e8e6f0" }}>Dashboard</h1>
+            <p style={{ color:"#6670a0", marginBottom:32 }}>Payroll overview at a glance</p>
+
+            <div style={{ display:"grid", gridTemplateColumns:"repeat(4,1fr)", gap:20, marginBottom:32 }}>
+              {[
+                ["Total Employees", employees.length, "👥", "#4a90e2"],
+                ["Active", activeCount, "✅", "#2ec482"],
+                ["Monthly Payroll", fmt(totalPayroll), "💰", "#e2b96e"],
+                ["Avg Salary", fmt(totalPayroll/employees.length||0), "📈", "#e07aff"],
+              ].map(([label, val, icon, color]) => (
+                <div key={label} style={{ ...styles.card, borderTop:`3px solid ${color}` }}>
+                  <div style={{ fontSize:24, marginBottom:8 }}>{icon}</div>
+                  <div style={{ fontSize:28, fontWeight:800, color }}>{val}</div>
+                  <div style={{ fontSize:13, color:"#8890a8", marginTop:4 }}>{label}</div>
+                </div>
+              ))}
+            </div>
+
+            <div style={{ display:"grid", gridTemplateColumns:"2fr 1fr", gap:20 }}>
+              <div style={styles.card}>
+                <div style={{ fontWeight:700, marginBottom:16, fontSize:16 }}>Recent Employees</div>
+                <table style={{ width:"100%", borderCollapse:"collapse" }}>
+                  <thead><tr>{["ID","Name","Dept","Net Salary","Status"].map(h=><th key={h} style={{ textAlign:"left", padding:"8px 12px", fontSize:11, color:"#8890a8", textTransform:"uppercase", letterSpacing:.5, borderBottom:"1px solid rgba(255,255,255,.06)" }}>{h}</th>)}</tr></thead>
+                  <tbody>
+                    {employees.map(e=>{
+                      const {net} = calcSalary(e.basic);
+                      return <tr key={e.id} style={{ borderBottom:"1px solid rgba(255,255,255,.04)" }}>
+                        <td style={{ padding:"10px 12px", fontSize:13, color:"#e2b96e" }}>{e.id}</td>
+                        <td style={{ padding:"10px 12px", fontSize:14, fontWeight:600 }}>{e.name}</td>
+                        <td style={{ padding:"10px 12px", fontSize:13, color:"#8890a8" }}>{e.dept}</td>
+                        <td style={{ padding:"10px 12px", fontSize:14, color:"#2ec482", fontWeight:700 }}>{fmt(net)}</td>
+                        <td style={{ padding:"10px 12px" }}><span style={styles.badge(e.status==="Active")}>{e.status}</span></td>
+                      </tr>;
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <div style={styles.card}>
+                <div style={{ fontWeight:700, marginBottom:16, fontSize:16 }}>By Department</div>
+                {DEPARTMENTS.filter(d=>employees.some(e=>e.dept===d)).map(dept=>{
+                  const count = employees.filter(e=>e.dept===dept).length;
+                  const pct = (count/employees.length)*100;
+                  return <div key={dept} style={{ marginBottom:14 }}>
+                    <div style={{ display:"flex", justifyContent:"space-between", fontSize:13, marginBottom:5 }}>
+                      <span>{dept}</span><span style={{ color:"#e2b96e" }}>{count}</span>
+                    </div>
+                    <div style={{ background:"rgba(255,255,255,.06)", borderRadius:4, height:6 }}>
+                      <div style={{ background:"#e2b96e", width:`${pct}%`, height:"100%", borderRadius:4 }}/>
+                    </div>
+                  </div>;
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* EMPLOYEES */}
+        {tab === "employees" && (
+          <div>
+            <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:24 }}>
+              <div>
+                <h1 style={{ fontSize:28, fontWeight:800, marginBottom:4 }}>Employee Records</h1>
+                <p style={{ color:"#6670a0" }}>{employees.length} employees registered</p>
+              </div>
+              <button style={styles.btn} onClick={()=>setShowAddModal(true)}>+ Add Employee</button>
+            </div>
+
+            <div style={{ ...styles.card, marginBottom:20 }}>
+              <input style={styles.input} placeholder="🔍  Search by name, ID or department..." value={searchQ} onChange={e=>setSearchQ(e.target.value)}/>
+            </div>
+
+            <div style={styles.card}>
+              <table style={{ width:"100%", borderCollapse:"collapse" }}>
+                <thead><tr>{["ID","Name","Department","Designation","Basic","Net Pay","DOJ","Status","Actions"].map(h=><th key={h} style={{ textAlign:"left", padding:"10px 12px", fontSize:11, color:"#8890a8", textTransform:"uppercase", letterSpacing:.5, borderBottom:"1px solid rgba(255,255,255,.08)" }}>{h}</th>)}</tr></thead>
+                <tbody>
+                  {filteredEmps.map(e=>{
+                    const {net} = calcSalary(e.basic);
+                    return <tr key={e.id} style={{ borderBottom:"1px solid rgba(255,255,255,.04)", transition:"background .15s" }}>
+                      <td style={{ padding:"12px", fontSize:13, color:"#e2b96e", fontWeight:600 }}>{e.id}</td>
+                      <td style={{ padding:"12px", fontWeight:600 }}>{e.name}</td>
+                      <td style={{ padding:"12px", fontSize:13, color:"#8890a8" }}>{e.dept}</td>
+                      <td style={{ padding:"12px", fontSize:13 }}>{e.designation}</td>
+                      <td style={{ padding:"12px", fontSize:13 }}>{fmt(e.basic)}</td>
+                      <td style={{ padding:"12px", color:"#2ec482", fontWeight:700 }}>{fmt(net)}</td>
+                      <td style={{ padding:"12px", fontSize:12, color:"#6670a0" }}>{e.doj}</td>
+                      <td style={{ padding:"12px" }}><span style={styles.badge(e.status==="Active")}>{e.status}</span></td>
+                      <td style={{ padding:"12px" }}>
+                        <button style={{ ...styles.btnOutline, padding:"5px 12px", fontSize:12 }} onClick={()=>{ setSelectedEmp(e); setTab("payslip"); }}>Payslip</button>
+                      </td>
+                    </tr>;
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Add Modal */}
+            {showAddModal && (
+              <div style={{ position:"fixed", inset:0, background:"rgba(0,0,0,.7)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:100 }}>
+                <div style={{ background:"#1e2a45", borderRadius:16, padding:32, width:500, border:"1px solid rgba(255,255,255,.1)" }}>
+                  <h2 style={{ marginBottom:24, fontSize:20, fontWeight:800 }}>Add New Employee</h2>
+                  <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:16 }}>
+                    {[["Full Name","name","text"],["Designation","designation","text"],["Basic Salary","basic","number"],["Date of Joining","doj","date"]].map(([label,field,type])=>(
+                      <div key={field}>
+                        <label style={styles.label}>{label}</label>
+                        <input style={styles.input} type={type} value={newEmp[field]} onChange={e=>setNewEmp({...newEmp,[field]:e.target.value})}/>
+                      </div>
+                    ))}
+                    <div>
+                      <label style={styles.label}>Department</label>
+                      <select style={styles.input} value={newEmp.dept} onChange={e=>setNewEmp({...newEmp,dept:e.target.value})}>
+                        {DEPARTMENTS.map(d=><option key={d}>{d}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label style={styles.label}>Status</label>
+                      <select style={styles.input} value={newEmp.status} onChange={e=>setNewEmp({...newEmp,status:e.target.value})}>
+                        <option>Active</option><option>Inactive</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div style={{ display:"flex", gap:12, marginTop:24, justifyContent:"flex-end" }}>
+                    <button style={styles.btnOutline} onClick={()=>setShowAddModal(false)}>Cancel</button>
+                    <button style={styles.btn} onClick={addEmployee}>Add Employee</button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* SALARY CALCULATOR */}
+        {tab === "calculator" && (
+          <div style={{ maxWidth:700 }}>
+            <h1 style={{ fontSize:28, fontWeight:800, marginBottom:8 }}>Salary Calculator</h1>
+            <p style={{ color:"#6670a0", marginBottom:32 }}>Calculate complete salary breakdown from basic pay</p>
+
+            <div style={styles.card}>
+              <label style={styles.label}>Basic Salary (₹)</label>
+              <input style={{ ...styles.input, fontSize:22, fontWeight:700, color:"#e2b96e", marginBottom:8 }} type="number" value={calcBasic} onChange={e=>setCalcBasic(Number(e.target.value))}/>
+              <input type="range" min={10000} max={500000} step={1000} value={calcBasic} onChange={e=>setCalcBasic(Number(e.target.value))} style={{ width:"100%", accentColor:"#e2b96e", marginBottom:4 }}/>
+              <div style={{ display:"flex", justifyContent:"space-between", fontSize:11, color:"#6670a0" }}><span>₹10,000</span><span>₹5,00,000</span></div>
+            </div>
+
+            {(() => {
+              const s = calcSalary(calcBasic);
+              return (
+                <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:20, marginTop:20 }}>
+                  <div style={styles.card}>
+                    <div style={{ fontWeight:700, marginBottom:16, color:"#2ec482", fontSize:15 }}>✅ Earnings</div>
+                    {[["Basic Salary", s.basic], ["HRA (40%)", s.hra], ["DA (15%)", s.da], ["Transport Allowance", s.ta], ["Medical Allowance", s.medical]].map(([k,v])=>(
+                      <div key={k} style={{ display:"flex", justifyContent:"space-between", padding:"8px 0", borderBottom:"1px solid rgba(255,255,255,.05)", fontSize:14 }}>
+                        <span style={{ color:"#8890a8" }}>{k}</span>
+                        <span style={{ fontWeight:600 }}>{fmt(v)}</span>
+                      </div>
+                    ))}
+                    <div style={{ display:"flex", justifyContent:"space-between", padding:"12px 0 0", fontWeight:800, fontSize:16 }}>
+                      <span>Gross Salary</span><span style={{ color:"#2ec482" }}>{fmt(s.gross)}</span>
+                    </div>
+                  </div>
+                  <div style={styles.card}>
+                    <div style={{ fontWeight:700, marginBottom:16, color:"#e07070", fontSize:15 }}>❌ Deductions</div>
+                    {[["Provident Fund (12%)", s.pf], ["ESIC (0.75%)", s.esic], ["Income Tax (10%>50k)", s.tax]].map(([k,v])=>(
+                      <div key={k} style={{ display:"flex", justifyContent:"space-between", padding:"8px 0", borderBottom:"1px solid rgba(255,255,255,.05)", fontSize:14 }}>
+                        <span style={{ color:"#8890a8" }}>{k}</span>
+                        <span style={{ fontWeight:600, color:"#e07070" }}>{fmt(v)}</span>
+                      </div>
+                    ))}
+                    <div style={{ display:"flex", justifyContent:"space-between", padding:"12px 0 0", fontWeight:800, fontSize:16 }}>
+                      <span>Total Deductions</span><span style={{ color:"#e07070" }}>{fmt(s.totalDeductions)}</span>
+                    </div>
+                  </div>
+                  <div style={{ ...styles.card, gridColumn:"span 2", background:"linear-gradient(135deg,#1a2a1e,#1a2e2a)", border:"1px solid rgba(46,196,130,.2)" }}>
+                    <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center" }}>
+                      <div>
+                        <div style={{ fontSize:13, color:"#6670a0", textTransform:"uppercase", letterSpacing:1 }}>Take-Home / Net Pay</div>
+                        <div style={{ fontSize:42, fontWeight:900, color:"#2ec482", marginTop:4 }}>{fmt(s.net)}</div>
+                      </div>
+                      <div style={{ textAlign:"right" }}>
+                        <div style={{ fontSize:13, color:"#6670a0" }}>Monthly</div>
+                        <div style={{ fontSize:22, fontWeight:700, color:"#e2b96e", marginTop:4 }}>{fmt(s.net)}</div>
+                        <div style={{ fontSize:13, color:"#6670a0", marginTop:6 }}>Annual</div>
+                        <div style={{ fontSize:18, fontWeight:700, color:"#e2b96e" }}>{fmt(s.net * 12)}</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+        )}
+
+        {/* PAYSLIP */}
+        {tab === "payslip" && (
+          <div>
+            <h1 style={{ fontSize:28, fontWeight:800, marginBottom:8 }}>Payslip Generator</h1>
+            <p style={{ color:"#6670a0", marginBottom:24 }}>Select employee and period, then generate payslip</p>
+
+            <div style={{ ...styles.card, marginBottom:24, display:"grid", gridTemplateColumns:"1fr 1fr 1fr auto", gap:16, alignItems:"end" }}>
+              <div>
+                <label style={styles.label}>Select Employee</label>
+                <select style={styles.input} value={selectedEmp?.id||""} onChange={e=>setSelectedEmp(employees.find(emp=>emp.id===e.target.value)||null)}>
+                  <option value="">-- Select Employee --</option>
+                  {employees.map(e=><option key={e.id} value={e.id}>{e.id} - {e.name}</option>)}
+                </select>
+              </div>
+              <div>
+                <label style={styles.label}>Month</label>
+                <select style={styles.input} value={payslipMonth} onChange={e=>setPayslipMonth(Number(e.target.value))}>
+                  {MONTHS.map((m,i)=><option key={m} value={i}>{m}</option>)}
+                </select>
+              </div>
+              <div>
+                <label style={styles.label}>Year</label>
+                <select style={styles.input} value={payslipYear} onChange={e=>setPayslipYear(Number(e.target.value))}>
+                  {[2023,2024,2025,2026].map(y=><option key={y}>{y}</option>)}
+                </select>
+              </div>
+              <button style={{ ...styles.btn, whiteSpace:"nowrap" }} onClick={()=>{ if(printRef.current){const w=window.open("","_blank");w.document.write(`<html><head><title>Payslip</title><style>body{margin:20px;background:#f0f0f0;display:flex;justify-content:center}</style></head><body>${printRef.current.outerHTML}</body></html>`);w.document.close();w.print();} }}>🖨️ Print</button>
+            </div>
+
+            {selectedEmp ? (
+              <PayslipView emp={selectedEmp} />
+            ) : (
+              <div style={{ ...styles.card, textAlign:"center", padding:"60px 32px", color:"#6670a0" }}>
+                <div style={{ fontSize:48, marginBottom:16 }}>🧾</div>
+                <div style={{ fontSize:18, fontWeight:600 }}>Select an employee to generate payslip</div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
